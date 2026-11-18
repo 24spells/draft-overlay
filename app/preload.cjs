@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('draftOverlay', {
   onAccount: (callback) => subscribe('overlay:account', callback),
   connectAccount: () => ipcRenderer.invoke('overlay:connect'),
   onMulligan: (callback) => subscribe('overlay:mulligan', callback),
+  onBoard: (callback) => subscribe('overlay:board', callback),
   getMullModel: (setCode) => ipcRenderer.invoke('overlay:mull-model', setCode),
   onCursor: (callback) => subscribe('overlay:cursor', callback),
   mouseNote: (text) => ipcRenderer.send('overlay:mouse-note', text),

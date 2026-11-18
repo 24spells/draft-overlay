@@ -23,6 +23,7 @@ import { BASICS, COLOR_PAIRS, rateSet, type CardRow } from '../core/stats.ts';
 import type { SetStats } from '../core/types.ts';
 import { castableIn } from './deck.ts';
 import { packSize, pickInPack, totalPicks } from './packsize.ts';
+import type { DeckScoreV2Ctx } from './deckscore-v2.ts';
 
 export const COLORS = ['W', 'U', 'B', 'R', 'G'] as const;
 const sortPair = (p: string) => [...p].sort().join('');
@@ -42,6 +43,33 @@ export type CoachModel = {
   cards: CoachCard[];
   /** Card-pair synergy (build-synergy.ts), attached after building; used when TUNING.synergyWeight > 0. */
   synergy?: Map<number, Map<number, number>> | null;
+  /**
+   * Land fix (opt-in, overnight 2026-11-17; absent = off, see withLandValues): per card, the worth of a
+   * one-color utility land in win-rate-in-hand units, from its measured lift over a basic in real games
+   * (scripts/e2e/land-lift.ts), instead of its raw win rate in hand. null = not a utility land.
+   */
+  landValue?: (number | null)[] | null;
+  /**
+   * Deck score v2 (opt-in, 2026-11-18; absent = off, see coach/deckscore-v2.ts withDeckScoreV2). Per SHAPES
+   * index, a per-spell bonus for the shape's color combination (subtracted from its price); synergy weight and
+   * on-color filter overrides; a scale for the need bonuses (0 = off); and the model the builder maximizes.
+   */
+  shapeBase?: number[] | null;
+  synergyWeight?: number;
+  synergyOnColor?: boolean;
+  needScale?: number;
+  deckScoreV2?: DeckScoreV2Ctx | null;
+  /**
+   * VALUE tiebreak (opt-in, overnight 2026-11-19b, research/draft/overnight-2026-11-19b/blend-prereg.md; absent = off, see
+   * value-blend.ts withValueTiebreak): cards whose evaluation is within `window` points of the top card are ordered by
+   * `key` (VALUE on the win-rate-in-hand scale), highest first. Evaluations themselves are unchanged.
+   */
+  tiebreak?: { window: number; key: number[] } | null;
+  /**
+   * The real win rates to SHOW (2026-11-19, LAB-020): when gih/gihPair carry a blend with VALUE (coach/value-blend.ts),
+   * these keep 17Lands' win rate in hand, so text that says "wins X% when in hand" stays true. Absent: show gih.
+   */
+  shown?: { gih: number[]; gihPair: Record<string, number[]> } | null;
   /** Win rate when in hand, all decks, shrunk toward the set average for thin samples. */
   gih: number[];
   /** Win rate in each pair's decks (sorted pair key), shrunk toward the card's overall rate. */
@@ -115,6 +143,29 @@ export function withBombCredit(model: CoachModel, bomb: boolean[], credit = SEAL
     gih: model.gih.map((g, i) => g + (bomb[i] ? credit : 0)),
     splashQ: model.splashQ.map((row) => row.map((q, i) => q + (bomb[i] ? credit : 0))),
   };
+}
+
+/** A one-color (or colorless) utility land: nonbasic, makes at most one color, and does not fetch lands. */
+export const isUtilityLand = (model: CoachModel, ix: number) => {
+  const c = model.cards[ix];
+  return /\bLand\b/.test(c.type) && !/\bBasic\b/.test(c.type) && model.fixes[ix].length <= 1 && !/search your library for [^.]*(land|plains|island|swamp|mountain|forest)/i.test(c.text);
+};
+
+/**
+ * Land fix, opt-in (overnight 2026-11-17; nothing calls this by default, so the live coach is unchanged).
+ * Values each utility land by its measured lift over a basic (`lift`: card index -> win-rate points per
+ * game, real 17Lands games, skill and card quality held fixed) instead of its raw win rate in hand.
+ * A lift of x points equals a spell x * spells / perQuality win-rate-in-hand points above filler (one
+ * card is 1/spells of the deck's quality; perQuality = win-rate points per quality point, <SET>-builds.json).
+ * Utility lands without a positive measured lift are worth a filler card: the builder plays a basic.
+ */
+export function withLandValues(model: CoachModel, lift: Map<number, number>, perQuality: number, spells = 23): CoachModel {
+  const landValue = model.cards.map((_, ix) => {
+    if (!isUtilityLand(model, ix)) return null;
+    const x = lift.get(ix) ?? 0;
+    return model.replacement + (x > 0 && perQuality > 0 ? (x * spells) / perQuality : 0);
+  });
+  return { ...model, landValue };
 }
 
 export const TUNING = {
@@ -562,7 +613,7 @@ export function shapeState(model: CoachModel, pool: number[], flow?: Record<stri
     }
     mainMask.push(mainPair);
     splashCut.push(splashG.length >= SPLASH_MAX ? splashG[SPLASH_MAX - 1] : -Infinity);
-    tax.push(shapeTax(model, shape, fixers));
+    tax.push(shapeTax(model, shape, fixers) - (model.shapeBase ? model.shapeBase[tax.length] : 0));
   }
   return { strength, mainMask, spellGih, splashCut, tax };
 }
@@ -605,8 +656,10 @@ export type CardEval = {
   ev: number;
   /** Chance the card ends up in your deck, across likely deck shapes. */
   playChance: number;
-  /** The card's win rate in the most likely pair. */
+  /** The card's value in the most likely pair (a win rate, or the VALUE blend when model.shown is set). */
   quality: number;
+  /** The card's real win rate in hand in the most likely pair, for display. */
+  shownQuality: number;
   need: number;
   needReason: string | null;
   /** Most of its play chance is as a splash card. */
@@ -687,7 +740,8 @@ export function evaluatePack(
       const cut = spell ? makesCut(model, model.gih[ix], state.spellGih[i], picksLeft) : 1;
       const playable = r === 1 || (r === 2 && model.gih[ix] > state.splashCut[i]);
       const chance = playable ? Math.max(TUNING.offColor, cut * share[i]) : TUNING.offColor;
-      const q = qualityIn(model, ix, shape);
+      const lv = model.landValue ? model.landValue[ix] : null;
+      const q = lv !== null && lv !== undefined ? lv : qualityIn(model, ix, shape);
       // A card worse than filler would not make the deck anyway. Basic lands are
       // free and unlimited: always below any real card. Every deck pays its shape's price.
       const value = basic ? mean - 3 : Math.max(q, mean);
@@ -710,13 +764,15 @@ export function evaluatePack(
       need = Math.min(TUNING.needCap, TUNING.needTwoDrop * (6 - expectTwo));
       needReason = `your curve needs two-drops (${needs.twoDrops} so far)`;
     }
-    need *= play;
+    need *= play * (model.needScale ?? 1);
     // Synergy with what you already have (only counts if the card makes your deck).
     let syn = 0;
-    if (TUNING.synergyWeight > 0 && model.synergy) {
+    const synW = model.synergyWeight ?? TUNING.synergyWeight;
+    if (synW > 0 && model.synergy) {
       const m = model.synergy.get(ix);
-      if (m) for (const x of pool) syn += m.get(x) ?? 0;
-      syn *= TUNING.synergyWeight * play;
+      const top = [...shapes[0].shape.colors];
+      if (m) for (const x of pool) if (!model.synergyOnColor || castableIn(model.cards[x], top)) syn += m.get(x) ?? 0;
+      syn *= synW * play;
     }
     const inTopPair = castableIn(card, [...odds[0].pair]);
     return {
@@ -724,13 +780,25 @@ export function evaluatePack(
       ev: ev + need + syn,
       playChance: play,
       quality: model.gihPair[odds[0].pair][ix],
+      shownQuality: (model.shown ?? model).gihPair[odds[0].pair]?.[ix] ?? model.gihPair[odds[0].pair][ix],
       need,
       needReason,
       splash: !inTopPair && play >= 0.1 && playSplash >= 0.5 * play,
       third: !inTopPair && play >= 0.1 && playThird >= 0.5 * play,
     };
   });
-  return { evals: evals.sort((a, b) => b.ev - a.ev), odds, shapes };
+  evals.sort((a, b) => b.ev - a.ev);
+  const tb = model.tiebreak;
+  if (tb && evals.length > 1) {
+    const top = evals[0].ev;
+    let n = 1;
+    while (n < evals.length && evals[n].ev >= top - tb.window) n += 1;
+    if (n > 1) {
+      const near = evals.slice(0, n).sort((a, b) => tb.key[b.index] - tb.key[a.index] || b.ev - a.ev);
+      evals.splice(0, n, ...near);
+    }
+  }
+  return { evals, odds, shapes };
 }
 
 // ---------- Grading a pick, chess.com style ----------

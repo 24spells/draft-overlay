@@ -1459,3 +1459,58 @@
 
 .pick-rail .p1 { left: 0; transform: translateX(-50%); }
 .pick-rail .p14 { right: 0; transform: translateX(50%); }
+
+/* ---------- In-game panel (2026-11-19, overlay/game-panel.ts): under the stack, left edge ---------- */
+.game-panel {
+  grid-column: 1;
+  display: flex;
+  width: clamp(220px, 13vw, 320px);
+  max-height: 58vh;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  padding: 6px 8px 7px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 10px;
+  background: rgb(18 20 25 / 93%);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 55%);
+  color: #ecedf0;
+  font-size: 1em;
+  line-height: 1.3;
+}
+.game-panel[hidden] { display: none; }
+.gp-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  width: 100%; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left;
+}
+.gp-title { display: flex; align-items: center; gap: 5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.82em; color: #e8b04a; }
+.gp-arrow { color: #a3a8b3; }
+.gp-chip { padding: 0 5px; border-radius: 4px; background: #eef0f3; color: #101318; letter-spacing: 0.02em; }
+.gp-test { padding: 0 4px; border-radius: 4px; border: 1px solid #a26bd6; color: #c9a4ef; font-size: 0.85em; letter-spacing: 0.04em; }
+.gp-summary { color: #ecedf0; font-weight: 700; font-size: 0.9em; white-space: nowrap; }
+.gp-section { display: flex; flex-direction: column; gap: 3px; padding-top: 5px; border-top: 1px solid rgb(255 255 255 / 10%); }
+.gp-label { font-size: 0.76em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #a3a8b3; }
+.gp-next { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.gp-next span { color: #a3a8b3; font-size: 0.9em; }
+.gp-next b { font-size: 1.08em; font-variant-numeric: tabular-nums; }
+.gp-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.gp-table th { font-size: 0.76em; font-weight: 600; color: #767c88; text-align: right; }
+.gp-table th:first-child, .gp-table td:first-child { text-align: left; }
+.gp-table td { padding: 1px 0; text-align: right; font-weight: 700; }
+.gp-table td small { color: #767c88; font-weight: 500; }
+.gp-dim, .gp-dim td { color: #767c88 !important; font-weight: 500 !important; }
+.gp-note { font-size: 0.8em; color: #8b909b; }
+.gp-more { align-self: flex-start; padding: 1px 0; border: 0; background: none; color: #9fc6ff; font: inherit; font-size: 0.88em; cursor: pointer; }
+.gp-list { display: flex; flex-direction: column; gap: 1px; max-height: 26vh; overflow-y: auto; padding-right: 2px; }
+.gp-group { margin-top: 3px; font-size: 0.76em; font-weight: 700; color: #a3a8b3; text-transform: uppercase; letter-spacing: 0.06em; }
+.gp-card { display: flex; align-items: baseline; gap: 6px; font-size: 0.9em; }
+.gp-count { min-width: 1.4em; text-align: right; color: #e8b04a; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-played { color: #767c88; font-size: 0.85em; white-space: nowrap; }
+.gp-mana { display: flex; align-items: baseline; gap: 4px; }
+.gp-big { font-size: 1.5em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.gp-pips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gp-pip { padding: 0 6px; border-radius: 9px; color: #101318; font-weight: 800; font-size: 0.85em; line-height: 1.5; }
+.gp-foot { font-size: 0.72em; color: #6b707b; }
+/* The folded tab keeps its own width when the game panel sits under it in the same column. */
+.controls > .toggle-stack.folded { justify-self: start; }

@@ -81,7 +81,8 @@ const RULES: Rule[] = [
   // Mana fixing.
   // Ramp: more mana sooner. A land put onto the battlefield (not into your
   // hand), a nonland permanent that taps for mana, or Treasure.
-  { role: 'ramp', test: /(?:search your library for|put) (?:a|an|two|up to [\w ]+?) (?:basic )?land cards?[^.]*onto the battlefield/i },
+  // Not on lands: Evolving Wilds and friends trade a land for a land (fixing, not ramp; overnight 2026-11-17, 32 lands).
+  { role: 'ramp', test: /(?:search your library for|put) (?:a|an|two|up to [\w ]+?) (?:basic )?land cards?[^.]*onto the battlefield/i, when: (c) => !/Land/.test(c.type) },
   // Any nonland card that adds mana: mana creatures and rocks, mana tokens,
   // planeswalker mana abilities.
   { role: 'ramp', test: /\badd (?:\{[WUBRGC]\}|one mana|two mana|three mana|X mana)/i, when: (c) => !/Land/.test(c.type) },

@@ -17,6 +17,8 @@ export type MullPrompt = {
    * spells: Ken's 3-land hand read as a 1-lander (2026-11-17).
    */
   basics: Record<string, string>;
+  /** An official / tournament event (board-live.ts isOfficialEvent): the plate stays hidden. */
+  official?: boolean;
 };
 
 const BASIC_COLOR: Record<string, string> = { SubType_Plains: 'W', SubType_Island: 'U', SubType_Swamp: 'B', SubType_Mountain: 'R', SubType_Forest: 'G' };
@@ -34,6 +36,9 @@ function jsonFrom(line: string): Record<string, any> | null {
     return null;
   }
 }
+
+/** Official / tournament events (the rule and its reasons: board-live.ts, OFFICIAL_EVENT). */
+export const OFFICIAL = /qualifier|play[-_ ]?in|championship|tournament|competitive|premier[-_ ]?play|invitational|showdown|arena[-_ ]?open|(?:^|_)open(?:_|$)|(?:^|_)MCQ(?:_|$)|(?:^|_)(?:AC|ALC|QW|QPI)\d*(?:_|$)/i;
 
 export function setFromEvent(event: string | null): string | null {
   if (!event) return null;
@@ -111,9 +116,10 @@ export function createMullWatcher(onEvent: (e: MullEvent) => void) {
         const handZone = [...zones.values()].find((z) => z.type === 'ZoneType_Hand' && z.owner === seat);
         const hand = (handZone?.ids ?? []).map((i) => objects.get(i)).filter((x): x is number => typeof x === 'number' && x > 0);
         showing = true;
+        const event = matchId ? eventOfMatch.get(matchId) ?? null : null;
         onEvent({
           kind: 'prompt',
-          data: { gameId, set: setFromEvent(matchId ? eventOfMatch.get(matchId) ?? null : null), hand, deck: [...deck], onPlay: active === seat, prompt: prompts, basics: { ...basics } },
+          data: { gameId, set: setFromEvent(event), official: Boolean(event && OFFICIAL.test(event)), hand, deck: [...deck], onPlay: active === seat, prompt: prompts, basics: { ...basics } },
         });
       }
     }

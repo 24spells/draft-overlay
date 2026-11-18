@@ -163,3 +163,14 @@ body {
 .sim-mull-buttons { position: absolute; left: 50%; bottom: 9vh; transform: translateX(-50%); display: flex; gap: 2vw; }
 .sim-btn { padding: 10px 34px; border-radius: 6px; background: #3a3f4a; color: #ddd; font: 600 15px system-ui; }
 .sim-btn.keep { background: #c9952b; color: #111; }
+
+/* In-game preview (2026-11-19): a rough stand-in for Arena's game screen. */
+#stage.sim-game { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 3vh 16vw 2vh; box-sizing: border-box; height: 100vh; background: radial-gradient(ellipse at center, #3b4a3a 0%, #1d2420 70%); }
+.sim-row { display: flex; gap: 0.6vw; justify-content: center; flex-wrap: wrap; min-height: 9vh; }
+.sim-gcard { position: relative; width: 5.2vw; aspect-ratio: 488 / 680; border-radius: 0.4vw; overflow: hidden; background: #2a2f36; box-shadow: 0 2px 6px rgb(0 0 0 / 60%); transition: transform 0.2s; }
+.sim-gcard img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sim-gcard.tapped { transform: rotate(90deg) scale(0.85); }
+.sim-gcard.in-hand { width: 6.4vw; }
+.sim-gcard.back { width: 3.6vw; background: linear-gradient(135deg, #5a3b22, #2e1c10); border: 2px solid #8a6a3a; }
+.sim-row.lands .sim-gcard { width: 4.2vw; }
+.sim-pt { position: absolute; right: 2px; bottom: 2px; padding: 0 4px; border-radius: 3px; background: #f0e9d8; color: #111; font: 700 0.75vw sans-serif; }

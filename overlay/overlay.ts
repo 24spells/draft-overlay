@@ -2,6 +2,7 @@
 // in the browser preview and in the real app.
 
 import { mountMullPlate } from './mull-plate.ts';
+import { createGamePanel, GAME_DEFAULTS, type GamePanelSettings } from './game-panel.ts';
 import { coachRead, createCoach, gradeTaken, PackMemory, type Coach, type CoachRead, type PackInput, type PickResult } from './coach-hint.ts';
 import { gradeScore } from '../core/grades.ts';
 import { factLines, pairName } from '../coach/facts.ts';
@@ -39,7 +40,7 @@ type MainStat = MetricId | 'grade';
 // 'value' (2026-11-19): Value in decks from 24spells' deck grade (LAB-011/LAB-015), the hover's row.
 type SmallStat = MetricId | 'lift' | 'value' | 'none';
 
-type Settings = {
+type Settings = GamePanelSettings & {
   main: MainStat;
   small: [SmallStat, SmallStat, SmallStat];
   gradeStyle: 'letter' | 'score';
@@ -75,6 +76,8 @@ type Settings = {
 };
 
 const DEFAULTS: Settings = {
+  // 2026-11-19: the in-game panel (overlay/game-panel.ts). Draw odds and open mana on; tricks off.
+  ...GAME_DEFAULTS,
   main: 'grade',
   // 0.3.16 (thatdoug #11): full plates again. 0.3.17 (LAB-019): GIH, VALUE, ATA; sets without VALUE show LIFT in its place.
   small: ['gih', 'value', 'ata'],
@@ -428,7 +431,11 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
   mainLabel.append(element('span', 'stack-label', 'Show'), wrapSelect(mainSelect));
   deckLabel.append(element('span', 'stack-label', 'Compare'), wrapSelect(deckSelect));
   stack.append(connectButton, setInfo, statsButton, coachButton, colorsRow, flowRow, gradeRow, mainLabel, deckLabel, reviewButton, settingsButton, foldButton);
-  controls.append(stack, panel, status, credit);
+  // In-game panel (2026-11-19): under the stack, in the same left-edge column.
+  const game = createGamePanel(api, settings, () => save(), () => {
+    if (mouseX >= 0) updateInteractive(mouseX, mouseY);
+  });
+  controls.append(stack, game.el, panel, status, credit);
   root.append(plates, hoverPanel, controls, toast);
 
   option(mainSelect, 'grade', 'Grade');
@@ -904,6 +911,7 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
     renderPlates();
     renderStatus();
     renderStack();
+    game.render();
   }
 
   /** Applies a settings change everywhere, then redraws the panel. */
@@ -1152,6 +1160,14 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
       }
     })();
     const games = section('In games', [
+      settingRow('Game panel', segmented(settings.gamePanel ? 'on' : 'off', [['on', 'On'], ['off', 'Off']], (value) => {
+        settings.gamePanel = value === 'on';
+      }), 'A panel at the left edge during games: information only, never advice. Blank in official events (Qualifier Play-In, Qualifier Weekend, Arena Championship). No win chance during games.'),
+      settingRow('Panel shows', toggles([
+        ['gameDraw', 'Draws', 'Your next draw and the chance of a land, spell, creature or removal in 1 and 2 draws, with the cards left'],
+        ['gameMana', 'Mana', "The opponent's untapped lands and the colors they make"],
+        ['gameTricks', 'Instants', "Instants and flash cards in the set at the opponent's colors and open mana, most played first. Off by default"],
+      ])),
       settingRow('Mulligan info', segmented(mullOn ? 'on' : 'off', [['on', 'On'], ['off', 'Off']], (value) => {
         try {
           localStorage.setItem('overlay.mullInfo', value);
@@ -1188,7 +1204,7 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
   function updateInteractive(x: number, y: number): void {
     // Only the stack and an open settings panel take the mouse. Everything
     // else, including the credit line, stays click-through to Arena.
-    const boxes = [stack, ...(panelOpen ? [panel] : [])].map((node) =>
+    const boxes = [stack, ...(panelOpen ? [panel] : []), ...(game.el.hidden ? [] : [game.el])].map((node) =>
       node.getBoundingClientRect(),
     );
     const inside =
@@ -1552,6 +1568,8 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
 
   // Live mulligan info (2026-11-16): two win chances at Arena's mulligan prompt, never a verdict.
   mountMullPlate(root, api);
+  // The in-game panel follows the live board (main process: core/board-live.ts).
+  api.onBoard?.((state) => game.update(state));
 
   api.onDraftView(async (next) => {
     view = next;

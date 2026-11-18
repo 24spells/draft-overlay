@@ -88,12 +88,12 @@ const detail = (a: Obj, key: string): (string | number)[] => {
   const d = (a.details ?? []).find((x: Obj) => x.key === key);
   return d ? (d.valueString ?? d.valueInt32 ?? []) : [];
 };
-const STEP: Record<string, string> = {
+export const STEP: Record<string, string> = {
   Step_Untap: 'Untap', Step_Upkeep: 'Upkeep', Step_Draw: 'Draw', Step_BeginCombat: 'BeginCombat', Step_DeclareAttack: 'DeclareAttack',
   Step_DeclareBlock: 'DeclareBlock', Step_CombatDamage: 'Damage', Step_FirstStrikeDamage: 'FirstStrike', Step_EndCombat: 'EndCombat',
   Step_End: 'End', Step_Cleanup: 'Cleanup',
 };
-const PHASE: Record<string, string> = { Phase_Main1: 'Main1', Phase_Main2: 'Main2', Phase_Beginning: 'Upkeep', Phase_Combat: 'BeginCombat', Phase_Ending: 'End' };
+export const PHASE: Record<string, string> = { Phase_Main1: 'Main1', Phase_Main2: 'Main2', Phase_Beginning: 'Upkeep', Phase_Combat: 'BeginCombat', Phase_Ending: 'End' };
 const ZONE = (t: string | undefined) => (t ?? '').replace('ZoneType_', '');
 
 /** Every game's replay in the log, keyed like the game records ("<matchId>-<gameNumber>"). */

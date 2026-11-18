@@ -5,7 +5,8 @@
 
 import { buildDraftCards, type DraftCard } from '../coach/bot.ts';
 import { packSize, packSizeFrom, setPackSize } from '../coach/packsize.ts';
-import { buildCoachModel, evaluatePack, gradePick, type Badge, type CoachCard, type CoachModel, type PairOdds, type ShapeOdds } from '../coach/engine.ts';
+import { buildCoachModel, DRAFT_TUNING, evaluatePack, gradePick, withBombCredit, type Badge, type CoachCard, type CoachModel, type PairOdds, type ShapeOdds } from '../coach/engine.ts';
+import { VALUE_BLEND_TESTED, withValueBlend } from '../coach/value-blend.ts';
 import { feederOf, readFlow, type FlowBaseline } from '../coach/flow.ts';
 import { buildFacts, type CardFacts, type FactCard } from '../coach/facts.ts';
 import { tagRoles, type Role } from '../coach/roles.ts';
@@ -46,9 +47,15 @@ export function createCoach(data: CoachData): Coach | null {
   const factCards = (file.cards as unknown as FactCard[]).map((card) => ({ ...card, roles: tagRoles(card) }));
   const factRows = rateSet(file.stats, { deck: 'ALL', players: 'all', basis: 'gih', minGames: 500 });
   const shapeTax = (data.builds as { shapeTax?: Record<string, number[]> } | null)?.shapeTax ?? null;
+  // Same pick coach as the site (2026-11-19): bomb credit +2 for A-range cards (the site's set.ts rule; the overlay
+  // never had it), and in TDM and FRA VALUE blended into the card values (LAB-020).
+  const plain = buildCoachModel(file.cards, file.stats, est, shapeTax as never, (data.splash ?? null) as never);
+  const bomb = file.cards.map((card) => ['A+', 'A', 'A-'].includes(factRows.get(card.name)?.grade ?? ''));
+  const w = VALUE_BLEND_TESTED[file.set];
+  const model = data.coachValue && w !== undefined ? withValueBlend(plain, data.coachValue, w, bomb) : withBombCredit(plain, bomb, DRAFT_TUNING.bombCredit);
   return {
     set: file.set,
-    model: buildCoachModel(file.cards, file.stats, est, shapeTax as never, (data.splash ?? null) as never),
+    model,
     draftCards: buildDraftCards(file.cards as never, rows),
     flow: (data.flow as FlowBaseline | null) ?? null,
     byName: new Map(file.cards.map((card, index) => [card.name, index])),

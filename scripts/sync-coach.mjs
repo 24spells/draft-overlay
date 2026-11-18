@@ -26,6 +26,8 @@ const FILES = [
   ['src/lib/packsize.ts', 'packsize.ts'],
   // The card notes in the hover panel (Does, Colors, Body, Timing...), same as the site's hover (2026-11-15).
   ['src/core/facts.ts', 'facts.ts'],
+  // VALUE blended into the pick coach for TDM and FRA (2026-11-19, LAB-020).
+  ['src/coach/value-blend.ts', 'value-blend.ts'],
 ];
 const IMPORTS = [
   ["'../core/roles.ts'", "'./roles.ts'"],

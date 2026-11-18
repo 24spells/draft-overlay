@@ -67,7 +67,16 @@ export type LoadedStats = { stats: SetStats; note: string | null };
 /** statline: the card slash line from 24spells (sets/<SET>-statline.json): lean (fast vs slow games) and Lift when cast. */
 /** value (2026-11-19): Value in decks from 24spells (sets/<SET>-value.json), only where the new deck grade is live.
  *  null = the site has no file for the set; undefined = a cache from before the file existed. */
-export type CoachData = { set: unknown; flow: unknown | null; builds: unknown | null; splash?: unknown | null; statline?: StatLineFile | null; value?: CardValueFile | null };
+export type CoachData = {
+  set: unknown;
+  flow: unknown | null;
+  builds: unknown | null;
+  splash?: unknown | null;
+  statline?: StatLineFile | null;
+  value?: CardValueFile | null;
+  /** Exact card values for the blended pick coach (site sets/<SET>-coachvalue.json, TDM and FRA). */
+  coachValue?: { cards: Record<string, { value: number; hasValue?: boolean; gihGames?: number }> } | null;
+};
 
 /** The site's src/lib/statline.ts file shape (only what the hover reads). */
 export type StatLine = { wpa?: number; wpaP?: number; lean?: number };
@@ -86,6 +95,8 @@ export type OverlayApi = {
   mouseNote?: (text: string) => void;
   /** 2026-11-16: Arena's mulligan prompt (first seven, deck, play or draw, set) and when it clears. */
   onMulligan?: (callback: (event: import('./mull-live.ts').MullEvent) => void) => () => void;
+  /** 2026-11-19: the live game board (core/board-live.ts), once per batch of log lines; null outside a game. */
+  onBoard?: (callback: (state: import('./board-live.ts').BoardState | null) => void) => () => void;
   /** The keep-or-mulligan model for a set (sets/<SET>-mull.json on 24spells), or null. */
   getMullModel?: (setCode: string) => Promise<import('./mulligan.ts').MullModel | null>;
   onDraftView: (callback: (view: DraftView | null) => void) => () => void;

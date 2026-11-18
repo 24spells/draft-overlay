@@ -44,6 +44,7 @@ import { createArenaRecorder } from './arena-sync.mjs';
 import { SITE } from './site.mjs';
 import { readArenaLog, submittedDeck } from './build/core/arena-records.js';
 import { createMullWatcher } from './build/core/mull-live.js';
+import { createBoardWatcher } from './build/core/board-live.js';
 import { gunzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
 
@@ -300,6 +301,12 @@ function createOverlay() {
   window.webContents.on('did-finish-load', () => {
     // isLoading() can still be true here, so send directly.
     window.webContents.send('overlay:view', view);
+    // The live board too: a game in progress when the overlay (re)loads shows at once.
+    try {
+      window.webContents.send('overlay:board', live ? board.snapshot() : null);
+    } catch {
+      // never break loading
+    }
     updateVisibility();
   });
   void window.loadURL('overlay://app/index.html');
@@ -490,6 +497,11 @@ function handleLogLine(line) {
   } catch {
     // Mulligan info must never break the overlay.
   }
+  try {
+    board.feed(line);
+  } catch {
+    // The in-game panel must never break the overlay either.
+  }
   watchForRecords(line);
   const event = parseLogLine(line);
   if (!event) {
@@ -508,6 +520,19 @@ const mullFeed = createMullWatcher((event) => {
   }
   if (overlay && !overlay.isDestroyed()) overlay.webContents.send('overlay:mulligan', event);
 });
+
+// In-game panel (2026-11-19): the live board (core/board-live.ts) -> the overlay, once per batch of log lines.
+let board = createBoardWatcher();
+let boardGame = null;
+function sendBoard(force = false) {
+  if (!board.takeChanged() && !force) return;
+  const state = live ? board.snapshot() : null;
+  if (state && state.gameId !== boardGame) {
+    boardGame = state.gameId;
+    logData(`board: game ${state.set ?? '?'} (${state.event ?? 'event unknown'})${state.official ? ' -- official event, in-game panels blank' : ''}`);
+  }
+  if (overlay && !overlay.isDestroyed()) overlay.webContents.send('overlay:board', state);
+}
 
 function watchForRecords(line) {
   if (arena && RECORD_MARKERS.some((m) => line.includes(m))) arena.soon();
@@ -535,6 +560,11 @@ function nudgeToConnect() {
 
 function flushView() {
   live = true;
+  try {
+    sendBoard();
+  } catch {
+    // never break the draft view
+  }
   if (!viewDirty) {
     return;
   }
@@ -550,6 +580,7 @@ function flushView() {
 
 function resetLogState() {
   tracker = new DraftTracker();
+  board.reset();
   viewDirty = true;
   saveFile = null;
 }
@@ -572,6 +603,8 @@ function stopWatching() {
   view = null;
   viewDirty = false;
   sendView();
+  board = createBoardWatcher();
+  sendBoard(true);
   updateVisibility();
 }
 
@@ -813,14 +846,15 @@ async function fetchCoachFile(name) {
 
 async function downloadCoach(setCode) {
   // -value.json (2026-11-19): Value in decks, only on sets where the new deck grade is live (null elsewhere).
-  const [set, flow, builds, splash, statline, value] = await Promise.all(
-    [`${setCode}.json`, `${setCode}-flow.json`, `${setCode}-builds.json`, `${setCode}-splash.json`, `${setCode}-statline.json`, `${setCode}-value.json`].map(fetchCoachFile),
+  // -coachvalue.json (2026-11-19, LAB-020): exact card values for the blended pick coach (TDM, FRA; null elsewhere).
+  const [set, flow, builds, splash, statline, value, coachValue] = await Promise.all(
+    [`${setCode}.json`, `${setCode}-flow.json`, `${setCode}-builds.json`, `${setCode}-splash.json`, `${setCode}-statline.json`, `${setCode}-value.json`, `${setCode}-coachvalue.json`].map(fetchCoachFile),
   );
   if (!set?.cards || !set?.stats) {
     logData(`coach ${setCode}: not on the trainer site (or offline)`);
     return null;
   }
-  const data = { set, flow, builds, splash, statline, value: value?.cards ? value : null };
+  const data = { set, flow, builds, splash, statline, value: value?.cards ? value : null, coachValue: coachValue?.cards ? coachValue : null };
   mkdirSync(COACH_DIR, { recursive: true });
   writeFileSync(path.join(COACH_DIR, `${setCode}.json`), JSON.stringify({ fetched: Date.now(), ...data }));
   coachCache.set(setCode, data);

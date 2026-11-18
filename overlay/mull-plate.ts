@@ -76,7 +76,7 @@ export function mountMullPlate(root: HTMLElement, api: OverlayApi): void {
 
   api.onMulligan((e: MullEvent) => {
     const mine = ++token;
-    if (e.kind === 'clear' || off() || e.data.prompt !== 1 || !e.data.set || e.data.hand.length !== 7) {
+    if (e.kind === 'clear' || off() || e.data.official || e.data.prompt !== 1 || !e.data.set || e.data.hand.length !== 7) {
       plate.hidden = true;
       return;
     }
