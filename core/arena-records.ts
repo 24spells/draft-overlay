@@ -440,5 +440,8 @@ export function readArenaLog(text: string): ArenaRecords {
     const r = g.course ? courseRecord.get(g.course) : undefined;
     if (r) g.run = { wins: r.wins, losses: r.losses, module: r.module, done: r.module === 'ClaimPrize' || r.module === 'Complete' };
   }
-  return { drafts: [...drafts.values()], sealed: [...sealed.values()], games: [...games.values()], basics };
+  // Limited only (Ken 2026-11-20: "should only track draft or sealed"): Play queue, Ranked constructed,
+  // Brawl and the rest are never saved or uploaded. A game whose event is still unknown is kept.
+  const limited = [...games.values()].filter((g) => !g.event || /draft|sealed/i.test(g.event));
+  return { drafts: [...drafts.values()], sealed: [...sealed.values()], games: limited, basics };
 }
