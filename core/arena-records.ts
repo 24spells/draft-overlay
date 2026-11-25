@@ -167,6 +167,9 @@ export function readArenaLog(text: string): ArenaRecords {
   let draft: ArenaDraftRecord | null = null;
   let pending: { pack: number; pick: number; shown: number[] } | null = null;
   let joined: { event: string; set: string; format: string } | null = null;
+  /** A draft course Arena lists as mid-draft. When Arena restarts between joining and the first pick, the join is
+   *  in the previous log and this is the only place the new log names the event (Ken's TRK draft, 2026-11-24). */
+  let drafting: { event: string; set: string; format: string; course: string } | null = null;
   /** The latest Limited rank Arena logged (RankGetCombinedRankInfo, at login and after events). */
   let rank: ArenaRank | null = null;
   /** Games that started before this log showed any rank: they take the first rank logged after them. */
@@ -240,6 +243,8 @@ export function readArenaLog(text: string): ArenaRecords {
         const w = /"CurrentWins":(\d+)/.exec(body);
         const l = /"CurrentLosses":(\d+)/.exec(body);
         const mod = /"CurrentModule":"(\w+)"/.exec(body);
+        const ev = mod && (mod[1] === 'PlayerDraft' || mod[1] === 'BotDraft') ? DRAFT_EVENT.exec(m[2]) : null;
+        if (ev) drafting = { event: ev[1], set: ev[2], format: ev[1].split('_')[0], course: m[1] };
         if (w || l || mod) // Arena leaves out a zero count.
         courseRecord.set(m[1], { wins: w ? Number(w[1]) : 0, losses: l ? Number(l[1]) : 0, module: mod?.[1] ?? courseRecord.get(m[1])?.module ?? null });
       }
@@ -281,10 +286,11 @@ export function readArenaLog(text: string): ArenaRecords {
       const draftId = typeof msg?.draftId === 'string' ? msg.draftId : null;
       if (pack !== null && pick !== null && cards && draftId) {
         if (!draft || draft.draftId !== draftId) {
-          const course = joined ? courseOf.get(joined.event) ?? null : null;
+          const from = joined ?? drafting;
+          const course = joined ? courseOf.get(joined.event) ?? null : drafting?.course ?? null;
           const id = course ?? draftId;
           draft = drafts.get(id) ?? {
-            kind: 'draft', id, course, draftId, event: joined?.event ?? null, set: joined?.set ?? null, format: joined?.format ?? null,
+            kind: 'draft', id, course, draftId, event: from?.event ?? null, set: from?.set ?? null, format: from?.format ?? null,
             at: now, picks: [], wins: null, losses: null,
           };
           // Re-reading the same draft (a second log copy): start its picks over.
@@ -430,6 +436,13 @@ export function readArenaLog(text: string): ArenaRecords {
   }
 
   for (const d of drafts.values()) {
+    // Still unnamed (the course list came after the first pick): take the mid-draft course.
+    if (!d.event && drafting) {
+      d.event = drafting.event;
+      d.set = drafting.set;
+      d.format = drafting.format;
+      d.course = d.course ?? drafting.course;
+    }
     const r = d.course ? courseRecord.get(d.course) : undefined;
     if (r) {
       d.wins = r.wins;

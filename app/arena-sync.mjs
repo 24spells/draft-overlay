@@ -72,7 +72,8 @@ export function createArenaRecorder({ userDir, logPath, namesFor, onChange = () 
   }
 
   function summaryOf(rec, set) {
-    if (rec.kind === 'draft') return { set, event: rec.event, picks: rec.picks.length, wins: rec.wins, losses: rec.losses };
+    // draftId (0.3.18): the site folds an older unnamed copy of the same draft into this one (Ken TRK, 2026-11-24).
+    if (rec.kind === 'draft') return { set, event: rec.event, picks: rec.picks.length, wins: rec.wins, losses: rec.losses, draftId: rec.draftId ?? null };
     return { set, event: rec.event, game: rec.game, result: rec.result, onPlay: rec.onPlay, mulligans: Math.max(0, rec.hands.length - 1), turns: rec.turns.filter((t) => t.me).length, rank: rec.rank ?? null, run: rec.run ?? null };
   }
 

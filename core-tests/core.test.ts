@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { distribution, gradeFromZ } from '../core/grades.ts';
 import { cardRect, gridGeometry, positionCards } from '../core/layout.ts';
 import { DraftTracker, parseLogLine } from '../core/log-parser.ts';
+import { readArenaLog } from '../core/arena-records.ts';
 import { autoDeck, formatMetric, rateSet } from '../core/stats.ts';
 import type { SetStats } from '../core/types.ts';
 
@@ -180,6 +181,19 @@ describe('layout', () => {
 });
 
 describe('log parsing', () => {
+  it('names a draft from the course list when Arena restarted after joining (Ken TRK, 2026-11-24)', () => {
+    const log = [
+      '{"Courses":[{"CourseId":"00000000-0000-0000-0000-0000000000aa","InternalEventName":"Ladder","CurrentModule":"Complete"},{"CourseId":"9b1f2427-25e2-44d0-bccf-9c76e9c256db","InternalEventName":"PremierDraft_TRK_20261110","CurrentModule":"PlayerDraft","ModulePayload":""}]}',
+      '[UnityCrossThreadLogger]Draft.Notify {"draftId":"d1","SelfPick":1,"SelfPack":1,"PackCards":"11,22,33"}',
+    ].join('\n');
+    const [d] = readArenaLog(log).drafts;
+    assert.equal(d.event, 'PremierDraft_TRK_20261110');
+    assert.equal(d.set, 'TRK');
+    assert.equal(d.format, 'PremierDraft');
+    assert.equal(d.course, '9b1f2427-25e2-44d0-bccf-9c76e9c256db');
+    assert.equal(d.draftId, 'd1');
+  });
+
   it('reads a Premier pack', () => {
     const event = parseLogLine(
       '<x>,[UnityCrossThreadLogger]Draft.Notify {"draftId":"d1","SelfPick":2,"SelfPack":1,"PackCards":"11,22,33"}',
