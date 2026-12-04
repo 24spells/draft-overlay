@@ -20,7 +20,8 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 // The app passes its own data folder; run by hand, it writes to card-data/ here.
 const DATA = process.env.OVERLAY_DATA_DIR ?? path.join(ROOT, 'card-data');
 const RAW = path.join(DATA, 'raw');
-const BASE = 'https://17lands-public.s3.amazonaws.com/analysis_data';
+// 17Lands moved its public files here (the old S3 address answers 403 to everything, 2026-12-04).
+const BASE = 'https://data.17landscapes.com/analysis_data';
 const PAIRS = new Set(['WU', 'UB', 'BR', 'RG', 'WG', 'WB', 'UR', 'BG', 'WR', 'UG']);
 const TOP_PLAYER_BUCKET = 0.6;
 const BLOCK = 10;
@@ -197,11 +198,20 @@ const draftFile = path.join(RAW, `draft.${set}.${format}.csv.gz`);
 const cardsFile = path.join(RAW, 'cards.csv');
 // Sealed (and Traditional Sealed) has no draft file: nothing is drafted, so no pick order (2026-11-14).
 const sealed = /sealed/i.test(format);
+// Early-2021 sets (KHM) have a public game file but no draft file: win rates only, no pick order (2026-12-04).
+const draftUrl = `${BASE}/draft_data/draft_data_public.${set}.${format}.csv.gz`;
+let noDraft = sealed;
+if (!noDraft) {
+  const draftCheck = await headWithRetry(draftUrl);
+  await draftCheck.body?.cancel();
+  noDraft = draftCheck.status === 403 || draftCheck.status === 404;
+  if (noDraft) console.log('No public draft file for this set: building win rates without pick order.');
+}
 
 console.log('Downloading public files if needed...');
 const lastModified =
   (await download(`${BASE}/game_data/game_data_public.${set}.${format}.csv.gz`, gameFile));
-if (!sealed) await download(`${BASE}/draft_data/draft_data_public.${set}.${format}.csv.gz`, draftFile);
+if (!noDraft) await download(draftUrl, draftFile);
 await download(`${BASE}/cards/cards.csv`, cardsFile);
 
 // ---------- Game file ----------
@@ -351,7 +361,7 @@ function flushDraft() {
   seen = new Map();
 }
 
-for await (const line of sealed ? [] : lines(draftFile)) {
+for await (const line of noDraft ? [] : lines(draftFile)) {
   if (!draftHeader) {
     draftHeader = parseCsvLine(line);
     packCol = new Int32Array(draftHeader.length).fill(-1);
@@ -434,7 +444,7 @@ for await (const line of sealed ? [] : lines(draftFile)) {
 }
 if (currentDraft !== null) flushDraft();
 console.log(`  ${draftCount} drafts, ${pickRows} picks, ${skippedDraftRows} skipped, lowest pick_number ${minPick}`);
-if (!sealed && minPick !== 0) throw new Error(`Expected 0-indexed pick_number, lowest was ${minPick}`);
+if (!noDraft && minPick !== 0) throw new Error(`Expected 0-indexed pick_number, lowest was ${minPick}`);
 
 // ---------- Card list ----------
 console.log('Reading card list...');

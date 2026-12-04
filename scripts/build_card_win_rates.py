@@ -19,7 +19,7 @@ C_GRADE_INDEX = GRADES.index("C")
 DEFAULT_MIN_GIH_OBSERVATIONS = 500
 COLOR_ORDER = "WUBRG"
 PUBLIC_CARD_LIST_URL = (
-    "https://17lands-public.s3.amazonaws.com/analysis_data/cards/cards.csv"
+    "https://data.17landscapes.com/analysis_data/cards/cards.csv"
 )
 
 

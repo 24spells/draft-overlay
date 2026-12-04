@@ -68,7 +68,8 @@ const ARENA_POLL_MS = 3000;
 const HIDE_SHORTCUT = 'Control+Shift+H';
 // Stats stay current in the background, never at draft start. Premier only.
 const FORMAT = 'PremierDraft';
-const DATA_BASE = 'https://17lands-public.s3.amazonaws.com/analysis_data';
+// 17Lands moved its public files here (the old S3 address answers 403 to everything, 2026-12-04).
+const DATA_BASE = 'https://data.17landscapes.com/analysis_data';
 const REFRESH_FIRST_MS = 20 * 1000;
 const REFRESH_EVERY_MS = 6 * 60 * 60 * 1000;
 const HOSTED_CHECK_MS = 15 * 60 * 1000;
