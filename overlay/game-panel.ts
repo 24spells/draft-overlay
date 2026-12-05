@@ -25,7 +25,9 @@ export type GamePanelSettings = {
 };
 
 export const GAME_DEFAULTS: GamePanelSettings = {
-  gamePanel: true,
+  // Off by default in 0.3.19 (2026-12-05): the board reader is still more than a card off in a few
+  // archived games (core-tests/board.test.ts). Players can switch it on in settings.
+  gamePanel: false,
   gameDraw: true,
   gameMana: true,
   gameTricks: false,
