@@ -37,6 +37,8 @@ export type SetStats = {
     fileDate: string | null;
     /** Built from the 17Lands website before public files exist: limited, labeled, refreshed daily. */
     early?: boolean;
+    /** No 17Lands data at all: the file holds card facts and 24spells' own day-zero letters (estimates). */
+    estimated?: boolean;
   };
   names: string[];
   cards: Record<string, CardMeta>;
@@ -44,6 +46,9 @@ export type SetStats = {
   groups: Record<string, StatGroup>;
   /** Keyed by players group. */
   picks: Record<string, (PickStat | 0)[]>;
+  /** Day-zero letters by card name, guessed from the card alone (24spells LAB-023). Never a win rate, and never
+   *  shown as one: plates mark them "est.". pct = share of the set's cards the guess ranks below it. */
+  estimates?: Record<string, { letter: string; pct: number }>;
 };
 
 export type DraftView = {

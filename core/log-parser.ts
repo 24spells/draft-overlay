@@ -1,6 +1,7 @@
 // Reads draft events from Arena's Player.log. JSON helpers adapted from
 // 17-buddy (MIT, see LICENSE).
 
+import { setFromArena } from './set-codes.ts';
 import type { DraftFormat, DraftView } from './types.ts';
 
 type JsonObject = Record<string, unknown>;
@@ -107,7 +108,7 @@ function parseJoined(line: string): LogEvent | null {
     ? {
         type: 'joined',
         format: match[1] as DraftFormat,
-        setCode: match[2].toUpperCase(),
+        setCode: setFromArena(match[2]),
       }
     : null;
 }
@@ -153,7 +154,7 @@ function parseQuickPack(line: string): LogEvent | null {
     type: 'pack',
     format: eventName[1] as DraftFormat,
     draftId: null,
-    setCode: eventName[2].toUpperCase(),
+    setCode: setFromArena(eventName[2]),
     packNumber: packNumber + 1,
     pickNumber: pickNumber + 1,
     cardIds,

@@ -80,6 +80,23 @@
   font-size: calc(var(--u) * 18);
 }
 
+/* A day-zero letter (no 17Lands data): hatched, with an "est." tag, so it never reads as a measured grade. */
+.plate.est .main {
+  position: relative;
+  background-image: repeating-linear-gradient(135deg, transparent 0 calc(var(--u) * 4), rgb(0 0 0 / 20%) calc(var(--u) * 4) calc(var(--u) * 8));
+  padding-bottom: calc(var(--u) * 10);
+}
+
+.est-tag {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--u) * 2);
+  left: 0;
+  font-size: calc(var(--u) * 8.5);
+  font-weight: 800;
+  text-align: center;
+}
+
 .smalls {
   display: flex;
   flex: 1;

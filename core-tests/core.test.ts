@@ -266,3 +266,15 @@ describe('log parsing', () => {
     }
   });
 });
+
+describe('set codes and estimated sets', () => {
+  it("reads Arena's own code for Dominaria as the one our files use", () => {
+    const views: (string | null)[] = [];
+    const line = (code: string) => `[UnityCrossThreadLogger]==> EventJoin {"request":"{\\"EventName\\":\\"PremierDraft_${code}_20261215\\"}"}`;
+    for (const code of ['DAR', 'TDM']) {
+      const event = parseLogLine(line(code));
+      views.push(event?.type === 'joined' ? event.setCode : null);
+    }
+    assert.deepEqual(views, ['DOM', 'TDM']);
+  });
+});

@@ -469,6 +469,15 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
       : { key: 'ALL', label: 'Auto: all decks' };
   }
 
+  /** 24spells' day-zero letter for a card in a set with no 17Lands data (2026-12-19, Dominaria). */
+  function estimateOf(name: string | undefined): { letter: string; pct: number } | null {
+    return (name && loaded?.stats.estimates?.[name]) || null;
+  }
+  /** The guess's place in the set, in tenths: anything finer would claim more than it knows. */
+  function estimateRank(pct: number): string {
+    return pct >= 50 ? `Top ${Math.max(10, Math.ceil((100 - pct) / 10) * 10)}%` : `Low ${Math.max(10, Math.ceil((pct + 1) / 10) * 10)}%`;
+  }
+
   function mainDisplay(row: CardRow | undefined): { text: string; wide: boolean } {
     if (!row || (row.lowSample && settings.lowSample === 'dash')) {
       return { text: '-', wide: false };
@@ -511,13 +520,26 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
 
   function buildPlate(entry: Omit<Placed, 'plate'>, scale: number): HTMLElement {
     const compact = settings.plateStyle === 'compact';
-    const plate = element('div', `plate ${gradeClass(entry.row)}${compact ? ' compact' : ''}`);
+    const guess = entry.row?.grade ? null : estimateOf(entry.meta?.name);
+    const plate = element('div', `plate ${guess ? `grade-${guess.letter.toLowerCase()} est` : gradeClass(entry.row)}${compact ? ' compact' : ''}`);
     plate.style.left = `${entry.rect.left + entry.rect.width * 0.05}px`;
     plate.style.top = `${entry.rect.top + entry.rect.height * 0.13}px`;
     if (!compact) plate.style.width = `${entry.rect.width * 0.9}px`;
     plate.style.setProperty('--u', `${scale}px`);
     if (entry.row?.lowSample && settings.lowSample === 'dim') {
       plate.classList.add('low-sample');
+    }
+
+    if (guess) {
+      // No win rates exist: the letter says "est.", and one coarse rank replaces the stat cells.
+      const cell = element('div', 'main', guess.letter);
+      cell.append(element('span', 'est-tag', 'est.'));
+      const rank = element('div', 'small');
+      rank.append(element('span', 'small-label', 'OUR GUESS'), element('span', 'small-value', estimateRank(guess.pct)));
+      const list = element('div', 'smalls');
+      list.append(rank);
+      plate.append(cell, list);
+      return plate;
     }
 
     const main = mainDisplay(entry.row);
@@ -641,6 +663,10 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
       status.classList.add('visible');
     }
     const through = loaded.stats.source.lastGame?.slice(0, 10) ?? 'unknown';
+    if (loaded.stats.source.estimated) {
+      credit.textContent = `ESTIMATES, not win rates. 17Lands has no data for ${view.setCode ?? 'this set'} yet: 24spells guessed each letter from the card alone. Usually within one letter of the real grade. No coach picks for this set.`;
+      return;
+    }
     credit.textContent = loaded.stats.source.early
       ? `${activeDeck().label}. EARLY DATA from 17Lands.com (no public file yet): win rates under 500 games are hidden, no color-pair or top-player splits. Updated ${through}.`
       : `${activeDeck().label}. Data: 17Lands public dataset, CC BY 4.0. Games through ${through}.`;
@@ -776,6 +802,18 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
 
     // Grade and headline: the site's CardStats hero, plus the name (no card picture: it's under your mouse).
     const head = element('header', 'hover-head');
+    const guess = row?.grade ? null : estimateOf(name);
+    if (loaded?.stats.source.estimated) {
+      head.append(element('strong', `hover-grade ${guess ? `grade-${guess.letter.toLowerCase()}` : 'grade-none'}`, guess?.letter ?? '-'));
+      const hero = element('div', 'hover-herotext');
+      hero.append(element('h3', undefined, name));
+      if (guess) hero.append(element('p', 'hover-better', `Our guess: ${estimateRank(guess.pct).toLowerCase()} of ${setCode}`));
+      head.append(hero);
+      hoverPanel.append(head, element('p', 'hover-note', guess
+        ? 'Estimated from the card alone: cost, size, rarity and text. No games behind it, so it misses cards that shine in the right deck. Trust your own read over a close call.'
+        : 'Lands are not estimated.'));
+      return;
+    }
     head.append(element('strong', `hover-grade ${gradeClass(row)}`, row?.grade ?? '-'));
     const herotext = element('div', 'hover-herotext');
     herotext.append(element('h3', undefined, name));

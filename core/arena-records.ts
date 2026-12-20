@@ -10,6 +10,7 @@
 // What leaves the PC (see main.mjs): card ids, picks, the deck, and what happened
 // each turn. Never player names or account ids: the parser does not keep them.
 
+import { setFromArena } from './set-codes.ts';
 export type ArenaPick = { pack: number; pick: number; shown: number[]; taken: number | null };
 
 export type ArenaDraftRecord = {
@@ -244,7 +245,7 @@ export function readArenaLog(text: string): ArenaRecords {
         const l = /"CurrentLosses":(\d+)/.exec(body);
         const mod = /"CurrentModule":"(\w+)"/.exec(body);
         const ev = mod && (mod[1] === 'PlayerDraft' || mod[1] === 'BotDraft') ? DRAFT_EVENT.exec(m[2]) : null;
-        if (ev) drafting = { event: ev[1], set: ev[2], format: ev[1].split('_')[0], course: m[1] };
+        if (ev) drafting = { event: ev[1], set: setFromArena(ev[2]), format: ev[1].split('_')[0], course: m[1] };
         if (w || l || mod) // Arena leaves out a zero count.
         courseRecord.set(m[1], { wins: w ? Number(w[1]) : 0, losses: l ? Number(l[1]) : 0, module: mod?.[1] ?? courseRecord.get(m[1])?.module ?? null });
       }
@@ -262,7 +263,7 @@ export function readArenaLog(text: string): ArenaRecords {
           if (pool.length >= 40) {
             const prev = sealed.get(o.CourseId);
             sealed.set(o.CourseId, {
-              kind: 'sealed', id: o.CourseId, course: o.CourseId, event: ev[0], set: ev[2].toUpperCase(), format: ev[1],
+              kind: 'sealed', id: o.CourseId, course: o.CourseId, event: ev[0], set: setFromArena(ev[2]), format: ev[1],
               at: prev?.at ?? now, pool, wins: num(o.CurrentWins) ?? 0, losses: num(o.CurrentLosses) ?? 0,
             });
           }
@@ -275,7 +276,7 @@ export function readArenaLog(text: string): ArenaRecords {
     // ---------- Drafts ----------
     if (line.includes('==> EventJoin') || line.includes('==> Event_Join')) {
       const m = DRAFT_EVENT.exec(line.replace(/\\"/g, '"'));
-      if (m) joined = { event: m[1], set: m[2], format: m[1].split('_')[0] };
+      if (m) joined = { event: m[1], set: setFromArena(m[2]), format: m[1].split('_')[0] };
     }
     const notify = line.indexOf('Draft.Notify');
     if (notify >= 0) {
