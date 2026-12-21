@@ -1470,10 +1470,12 @@ async function latestSealedPool() {
   }
   if (!best) return null;
   const names = namesFor(best.set, [...new Set(best.pool)]);
+  // A set without a stats file here: 24spells looks the card up by its Arena id.
+  const byId = !loadStats(best.set, FORMAT);
   const counts = new Map();
   let unknown = 0;
   for (const id of best.pool) {
-    const n = names[id];
+    const n = names[id] ?? (byId ? `arena:${id}` : undefined);
     if (!n) { unknown += 1; continue; }
     counts.set(n, (counts.get(n) ?? 0) + 1);
   }

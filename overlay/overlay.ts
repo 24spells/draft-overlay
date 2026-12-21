@@ -30,7 +30,7 @@ import type {
   CardMeta,
   DraftView,
   LoadedStats,
-  OverlayApi,
+  OverlayApi, ReviewData,
   StatLineFile,
   CardValueFile,
 } from '../core/types.ts';
@@ -1269,6 +1269,20 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
     }
   }
 
+  /** Your picks (and the 40 you submitted) as a card list link. A card nobody could name goes as "arena:<id>". */
+  async function poolLink(set: string, data: ReviewData): Promise<string> {
+    const taken = data.picks.map((p) => p.taken).filter((id): id is number => id !== null);
+    const deck = data.deck ?? [];
+    const stats = await api.getSetStats(set, data.format ?? 'PremierDraft', [...taken, ...deck.map(([id]) => id)]).catch((): null => null);
+    const line = ([id, n]: [number, number]) => `${n} ${stats?.stats.cards[String(id)]?.name ?? `arena:${id}`}`;
+    const left = new Map<number, number>();
+    for (const id of taken) left.set(id, (left.get(id) ?? 0) + 1);
+    for (const [id, n] of deck) left.set(id, (left.get(id) ?? 0) - n);
+    const rest = [...left].filter(([, n]) => n > 0);
+    const list = deck.length ? ['Deck', ...deck.map(line), '', 'Sideboard', ...rest.map(line)] : rest.map(line);
+    return `/?set=${set}#pool=${encodeURIComponent(list.join('\n'))}`;
+  }
+
   // Review in 24spells: every pick of this draft as trainer card indexes, in the link's #fragment.
   reviewButton.addEventListener('click', async () => {
     if (!api.getReview || !api.openReview) return;
@@ -1295,7 +1309,11 @@ export function mountOverlay(root: HTMLElement, api: OverlayApi): void {
         return;
       }
       if (!coach || coach.set !== set) await loadCoach(set);
-      if (!coach) return;
+      // No 24spells data for this set: the site opens its plain deck builder from a card list.
+      if (!coach) {
+        await api.openReview(await poolLink(set, data));
+        return;
+      }
       // Card names from the set's stats: load them if no pack has been shown since the overlay started
       // (after a restart, 'loaded' is empty and every card came out unknown: 2026-11-13).
       const stats = loaded && loaded.stats.set === set ? loaded : await api.getSetStats(set, data.format ?? 'PremierDraft', [...data.picks.flatMap((p) => p.cards), ...(data.deck ?? []).map(([id]) => id)]);
